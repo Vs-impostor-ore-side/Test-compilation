@@ -36,7 +36,7 @@ class SUtil
 		if (aDir != null && aDir.length > 0)
 			return aDir;
 		else
-			return aDir = Tools.getExternalStorageDirectory() + '/' + '.' + Application.current.meta.get('file') + '/';
+			return aDir = '/storage/emulated/0/Android/data/' + Application.current.meta.get('packageName') + '/files/';
 		#else
 		return '';
 		#end
@@ -45,40 +45,51 @@ class SUtil
 	public static function doTheCheck()
 	{
 		#if android
-		if (!Permissions.getGrantedPermissions().contains(PermissionsList.READ_EXTERNAL_STORAGE) || !Permissions.getGrantedPermissions().contains(PermissionsList.WRITE_EXTERNAL_STORAGE))
+		var rootPath:String = SUtil.getPath();
+
+		if (!FileSystem.exists(rootPath))
 		{
-			Permissions.requestPermissions([PermissionsList.READ_EXTERNAL_STORAGE, PermissionsList.WRITE_EXTERNAL_STORAGE]);
-			SUtil.applicationAlert('Permissions', "if you accepted the permissions all good if not expect a crash" + '\n' + 'Press Ok to see what happens');
+			try
+			{
+				FileSystem.createDirectory(rootPath);
+			}
+			catch (e:Dynamic)
+			{
+				trace('Failed to create root dir: ' + e);
+			}
 		}
 
-		if (Permissions.getGrantedPermissions().contains(PermissionsList.READ_EXTERNAL_STORAGE) || Permissions.getGrantedPermissions().contains(PermissionsList.WRITE_EXTERNAL_STORAGE))
+		AssetExtractor.extractIfNeeded(rootPath);
+
+		if (!FileSystem.exists(rootPath + 'mods'))
 		{
-			if (!FileSystem.exists(Tools.getExternalStorageDirectory() + '/' + '.' + Application.current.meta.get('file')))
-				FileSystem.createDirectory(Tools.getExternalStorageDirectory() + '/' + '.' + Application.current.meta.get('file'));
-
-			AssetExtractor.extractIfNeeded(SUtil.getPath());
-
-			if (!FileSystem.exists(SUtil.getPath() + 'assets') && !FileSystem.exists(SUtil.getPath() + 'mods'))
+			try
 			{
-				SUtil.applicationAlert('Uncaught Error :(!', "Whoops, seems you didn't extract the files from the .APK!\nPlease watch the tutorial by pressing OK.");
-						FlxG.openURL('https://youtu.be/zjvkTmdWvfU');
+				FileSystem.createDirectory(rootPath + 'mods');
+			}
+			catch (e:Dynamic) {}
+		}
+
+		if (!FileSystem.exists(rootPath + 'assets') && !FileSystem.exists(rootPath + 'mods'))
+		{
+			SUtil.applicationAlert('Uncaught Error :(!', "Whoops, seems you didn't extract the files from the .APK!\nPlease watch the tutorial by pressing OK.");
+			FlxG.openURL('https://youtu.be/zjvkTmdWvfU');
+			System.exit(0);
+		}
+		else
+		{
+			if (!FileSystem.exists(rootPath + 'assets'))
+			{
+				SUtil.applicationAlert('Uncaught Error :(!', "Whoops, seems you didn't extract the assets/assets folder from the .APK!\nPlease watch the tutorial by pressing OK.");
+				FlxG.openURL('https://youtu.be/zjvkTmdWvfU');
 				System.exit(0);
 			}
-			else
-			{
-				if (!FileSystem.exists(SUtil.getPath() + 'assets'))
-				{
-					SUtil.applicationAlert('Uncaught Error :(!', "Whoops, seems you didn't extract the assets/assets folder from the .APK!\nPlease watch the tutorial by pressing OK.");
-							FlxG.openURL('https://youtu.be/zjvkTmdWvfU');
-					System.exit(0);
-				}
 
-				if (!FileSystem.exists(SUtil.getPath() + 'mods'))
-				{
-					SUtil.applicationAlert('Uncaught Error :(!', "Whoops, seems you didn't extract the assets/mods folder from the .APK!\nPlease watch the tutorial by pressing OK.");
-							FlxG.openURL('https://youtu.be/zjvkTmdWvfU');
-					System.exit(0);
-				}
+			if (!FileSystem.exists(rootPath + 'mods'))
+			{
+				SUtil.applicationAlert('Uncaught Error :(!', "Whoops, seems you didn't extract the assets/mods folder from the .APK!\nPlease watch the tutorial by pressing OK.");
+				FlxG.openURL('https://youtu.be/zjvkTmdWvfU');
+				System.exit(0);
 			}
 		}
 		#end
@@ -113,7 +124,7 @@ class SUtil
 		errMsg += e.error;
 
 		if (!FileSystem.exists(SUtil.getPath() + "crash"))
-		FileSystem.createDirectory(SUtil.getPath() + "crash");
+			FileSystem.createDirectory(SUtil.getPath() + "crash");
 
 		File.saveContent(SUtil.getPath() + path, errMsg + "\n");
 
