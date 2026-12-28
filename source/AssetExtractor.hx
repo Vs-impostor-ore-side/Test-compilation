@@ -1,6 +1,7 @@
 package;
 
 import lime.utils.Assets;
+import lime.utils.AssetType;
 import sys.FileSystem;
 import sys.io.File;
 import haxe.io.Path;
@@ -15,26 +16,47 @@ class AssetExtractor
 		if (!StringTools.endsWith(targetRoot, '/'))
 			targetRoot += '/';
 
-		if (!FileSystem.exists(targetRoot))
-			createDirRecursive(targetRoot);
-
-		for (asset in Assets.list())
+		try
 		{
-			if (StringTools.startsWith(asset, 'assets/') || StringTools.startsWith(asset, 'mods/'))
+			if (!FileSystem.exists(targetRoot))
+				createDirRecursive(targetRoot);
+
+			var libraries:Array<String> = ['default', 'songs', 'week_assets', 'videos'];
+			for (libName in libraries)
 			{
-				var outPath:String = targetRoot + asset;
-				var dirPath:String = Path.directory(outPath);
+				var lib = Assets.getLibrary(libName);
+				if (lib == null)
+					continue;
 
-				if (!FileSystem.exists(dirPath))
-					createDirRecursive(dirPath);
-
-				if (!FileSystem.exists(outPath))
+				for (asset in lib.list(null))
 				{
-					var bytes = Assets.getBytes(asset);
-					if (bytes != null)
-						File.saveBytes(outPath, bytes);
+					if (StringTools.startsWith(asset, 'assets/') || StringTools.startsWith(asset, 'mods/'))
+					{
+						var outPath:String = targetRoot + asset;
+						var dirPath:String = Path.directory(outPath);
+
+						if (!FileSystem.exists(dirPath))
+							createDirRecursive(dirPath);
+
+						if (!FileSystem.exists(outPath))
+						{
+							var bytes = lib.getBytes(asset);
+							if (bytes == null && lib.exists(asset, AssetType.TEXT))
+							{
+								var txt:String = lib.getText(asset);
+								if (txt != null)
+									bytes = haxe.io.Bytes.ofString(txt);
+							}
+							if (bytes != null)
+								File.saveBytes(outPath, bytes);
+						}
+					}
 				}
 			}
+		}
+		catch (e:Dynamic)
+		{
+			trace('AssetExtractor error: ' + e);
 		}
 	}
 
