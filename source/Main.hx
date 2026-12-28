@@ -100,6 +100,9 @@ class Main extends Sprite
 			game.height = Math.ceil(stageHeight / game.zoom);
 		}
 
+	 		#if android
+		AssetExtractor.extractIfNeeded(SUtil.getPath());
+		#end
 	 SUtil.doTheCheck();
 	
 		#if LUA_ALLOWED Lua.set_callbacks_function(cpp.Callable.fromStaticFunction(psychlua.CallbackHandler.call)); #end
