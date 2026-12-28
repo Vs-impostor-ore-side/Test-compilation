@@ -1,15 +1,18 @@
 package;
 
-import lime.utils.Assets;
-import lime.utils.AssetType;
 import sys.FileSystem;
 import sys.io.File;
 import haxe.io.Path;
+import haxe.zip.Reader;
+#if android
+import lime.system.JNI;
+#end
 
 class AssetExtractor
 {
 	public static function extractIfNeeded(targetRoot:String):Void
 	{
+		#if android
 		if (targetRoot == null || targetRoot == '')
 			return;
 
@@ -21,44 +24,61 @@ class AssetExtractor
 			if (!FileSystem.exists(targetRoot))
 				createDirRecursive(targetRoot);
 
-			var libraries:Array<String> = ['default', 'songs', 'week_assets', 'videos'];
-			for (libName in libraries)
+			var apkPath:String = getApkPath();
+			if (apkPath == null || apkPath == '' || !FileSystem.exists(apkPath))
+				return;
+
+			var input = File.read(apkPath, true);
+			var entries = Reader.readZip(input);
+
+			for (entry in entries)
 			{
-				var lib = Assets.getLibrary(libName);
-				if (lib == null)
-					continue;
-
-				for (asset in lib.list(null))
+				var name:String = entry.fileName;
+				if ((StringTools.startsWith(name, 'assets/') || StringTools.startsWith(name, 'mods/')) && !StringTools.endsWith(name, '/'))
 				{
-					if (StringTools.startsWith(asset, 'assets/') || StringTools.startsWith(asset, 'mods/'))
+					var outPath:String = targetRoot + name;
+					var dirPath:String = Path.directory(outPath);
+
+					if (!FileSystem.exists(dirPath))
+						createDirRecursive(dirPath);
+
+					if (!FileSystem.exists(outPath))
 					{
-						var outPath:String = targetRoot + asset;
-						var dirPath:String = Path.directory(outPath);
-
-						if (!FileSystem.exists(dirPath))
-							createDirRecursive(dirPath);
-
-						if (!FileSystem.exists(outPath))
-						{
-							var bytes = lib.getBytes(asset);
-							if (bytes == null && lib.exists(asset, AssetType.TEXT))
-							{
-								var txt:String = lib.getText(asset);
-								if (txt != null)
-									bytes = haxe.io.Bytes.ofString(txt);
-							}
-							if (bytes != null)
-								File.saveBytes(outPath, bytes);
-						}
+						var data = Reader.unzip(entry);
+						if (data != null)
+							File.saveBytes(outPath, data);
 					}
 				}
 			}
+
+			input.close();
+
+			if (!FileSystem.exists(targetRoot + 'mods'))
+				createDirRecursive(targetRoot + 'mods');
 		}
 		catch (e:Dynamic)
 		{
 			trace('AssetExtractor error: ' + e);
 		}
+		#end
 	}
+
+	#if android
+	private static function getApkPath():String
+	{
+		try
+		{
+			var getActivity = JNI.createStaticMethod('org/haxe/extension/Extension', 'getContext', '()Landroid/content/Context;');
+			var context = getActivity();
+			var getPackageCodePath = JNI.createMemberMethod('android/content/Context', 'getPackageCodePath', '()Ljava/lang/String;');
+			return getPackageCodePath(context);
+		}
+		catch (e:Dynamic)
+		{
+			return '';
+		}
+	}
+	#end
 
 	private static function createDirRecursive(path:String):Void
 	{
